@@ -45,8 +45,13 @@ jobs:
           if ($env:GITHUB_REPOSITORY -ne 'gabrielcastagna/Castagna-TaskBark') { throw 'Unexpected repository' }
           if ($env:GITHUB_REF -ne 'refs/heads/castagna') { throw 'Unexpected branch' }
           $exe = (Resolve-Path 'target\release\smooth.exe').Path
-          $version = (& $exe --version).Trim()
-          if ($LASTEXITCODE -ne 0) { throw 'smooth.exe --version failed' }
+          $metadataJson = cargo metadata --no-deps --format-version 1
+          if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
+          $metadata = $metadataJson | ConvertFrom-Json
+          $packages = @($metadata.packages | Where-Object { $_.name -eq 'smooth-shell' })
+          if ($packages.Count -ne 1) { throw 'Expected exactly one smooth-shell package in Cargo metadata' }
+          $version = $packages[0].version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'smooth-shell version is empty' }
           $sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           @(
             "repository=$env:GITHUB_REPOSITORY"
@@ -56,7 +61,7 @@ jobs:
             "sha256=$sha256"
           ) | Set-Content -LiteralPath 'target\release\BUILD-INFO.txt' -Encoding ascii
       - name: Upload experimental build artifact
-        if: github.repository == 'gabrielcastagna/Castagna-TaskBark' && github.event_name == 'push' && github.ref == 'refs/heads/castagna'
+        if: success() && github.repository == 'gabrielcastagna/Castagna-TaskBark' && github.event_name == 'push' && github.ref == 'refs/heads/castagna'
         uses: actions/upload-artifact@v4
         with:
           name: castagna-smooth-win11-x64-${{ github.sha }}
