@@ -1,18 +1,35 @@
 //! Updating. The new version is fetched, checked and tried before anything is replaced. The old file
 //! stays next to it, and that old program watches over the first seconds of the new one: if it does not
 //! start, everything goes back to how it was.
-use crate::jobs::{Link, Msg};
+use crate::jobs::Link;
+#[cfg(not(feature = "castagna"))]
+use crate::jobs::Msg;
+#[cfg(not(feature = "castagna"))]
 use crate::{guard, win};
+#[cfg(not(feature = "castagna"))]
 use smooth_core::i18n::tr;
-use smooth_core::release::{self, Memory, Release, LARGEST, REPO};
+use smooth_core::release::Release;
+#[cfg(not(feature = "castagna"))]
+use smooth_core::release::{self, Memory, LARGEST, REPO};
+#[cfg(not(feature = "castagna"))]
 use smooth_core::store;
+#[cfg(not(feature = "castagna"))]
 use smooth_platform::util::{sha256, thread};
+#[cfg(not(feature = "castagna"))]
 use smooth_platform::web;
+#[cfg(not(feature = "castagna"))]
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(not(feature = "castagna"))]
 use std::process::{Child, Command, Stdio};
+#[cfg(not(feature = "castagna"))]
 use std::time::{Duration, Instant};
+#[cfg(not(feature = "castagna"))]
 use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
+
+/// Castagna builds exclude all code that fetches or replaces the running executable.
+const INTERNAL_UPDATER_ENABLED: bool = !cfg!(feature = "castagna");
 
 /// What came of looking for a new version.
 pub enum Answer {
@@ -48,11 +65,13 @@ pub fn clean_beside(exe: &Path) {
 
 /// GitHub shows a private repository only to those who have signed in, and `gh` has, if it is there.
 /// Smooth itself never sees a password or a token.
+#[cfg(not(feature = "castagna"))]
 fn gh(args: &[&str]) -> Option<Vec<u8>> {
     let out = Command::new("gh").arg("api").args(args).stdin(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 
+#[cfg(not(feature = "castagna"))]
 pub fn look(link: &Link) {
     let link = link.clone();
     thread("update", move || {
@@ -68,7 +87,14 @@ pub fn look(link: &Link) {
     });
 }
 
+/// Castagna has no internal update channel.
+#[cfg(feature = "castagna")]
+pub fn look(_link: &Link) {
+    debug_assert!(!INTERNAL_UPDATER_ENABLED);
+}
+
 /// Fetch it and put it in place. When that has worked, this program only has to end.
+#[cfg(not(feature = "castagna"))]
 pub fn fetch(link: &Link, r: Release, trial: bool) {
     let link = link.clone();
     thread("update", move || {
@@ -76,6 +102,13 @@ pub fn fetch(link: &Link, r: Release, trial: bool) {
         link.send(Msg::Updated(done));
     });
 }
+/// No downloader or executable replacement path is compiled in Castagna builds.
+#[cfg(feature = "castagna")]
+pub fn fetch(_link: &Link, _r: Release, _trial: bool) {
+    debug_assert!(!INTERNAL_UPDATER_ENABLED);
+}
+
+#[cfg(not(feature = "castagna"))]
 fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
     let mut told = 0;
     let part = |n: usize| {
@@ -98,6 +131,7 @@ fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
     Ok(b)
 }
 
+#[cfg(not(feature = "castagna"))]
 fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool) -> Result<(), String> {
     let (new, old) = (new(exe), old(exe));
     let write = || {
@@ -125,6 +159,7 @@ fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool) -> Result<(), Str
     })
 }
 /// Right after an update the program before it still watches over this one, and Windows keeps the file of whatever is running.
+#[cfg(not(feature = "castagna"))]
 fn make_room(old: &Path, time: Duration) {
     let since = Instant::now();
     while std::fs::remove_file(old).is_err() && old.exists() && since.elapsed() < time {
@@ -132,6 +167,7 @@ fn make_room(old: &Path, time: Duration) {
     }
 }
 /// What a program answers to `--version`, if it does so within a moment.
+#[cfg(not(feature = "castagna"))]
 fn says(exe: &Path) -> Option<String> {
     let mut p = Command::new(exe).arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).spawn().ok()?;
     // Whoever looks for viruses wants to see a new program first, and may take a while.
@@ -143,6 +179,7 @@ fn says(exe: &Path) -> Option<String> {
     end.filter(|ok| *ok).map(|_| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 /// `Some(true)`: it has ended well. `None`: it is still running after that time.
+#[cfg(not(feature = "castagna"))]
 fn wait(p: &mut Child, time: Duration) -> Option<bool> {
     let since = Instant::now();
     loop {
@@ -158,6 +195,7 @@ fn wait(p: &mut Child, time: Duration) -> Option<bool> {
 
 /// The old program, started under its new name: wait for the running copy to end, start the new one,
 /// and take its place again if it ends badly or never gets anywhere.
+#[cfg(not(feature = "castagna"))]
 pub fn hand_over(pid: u32, version: &str, args: &[String]) {
     if !guard::ended(pid, Duration::from_secs(20)) {
         smooth_platform::wins::end(pid);
@@ -191,7 +229,13 @@ pub fn hand_over(pid: u32, version: &str, args: &[String]) {
     let _ = start();
 }
 
-#[cfg(test)]
+/// Handover is inert in Castagna builds because no in-app update can start it.
+#[cfg(feature = "castagna")]
+pub fn hand_over(_pid: u32, _version: &str, _args: &[String]) {
+    debug_assert!(!INTERNAL_UPDATER_ENABLED);
+}
+
+#[cfg(all(test, not(feature = "castagna")))]
 mod tests {
     use super::*;
     #[test]
@@ -229,5 +273,15 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the old one");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(all(test, feature = "castagna"))]
+mod castagna_tests {
+    use super::INTERNAL_UPDATER_ENABLED;
+
+    #[test]
+    fn internal_updater_is_disabled() {
+        assert!(!INTERNAL_UPDATER_ENABLED);
     }
 }

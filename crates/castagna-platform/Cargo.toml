@@ -1,0 +1,11 @@
+[package]
+name = "castagna-platform"
+description = "Platform adapters for Castagna Smooth integrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+castagna-core = { path = "../castagna-core" }

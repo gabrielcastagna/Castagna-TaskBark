@@ -1,0 +1,40 @@
+name: Upstream sync PR
+
+on:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    if: github.repository == 'gabrielcastagna/Castagna-TaskBark'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Create or update upstream sync PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch https://github.com/fursonek/smooth.git main
+          if git ls-remote --exit-code origin refs/heads/sync/upstream-main >/dev/null; then
+            git fetch origin sync/upstream-main:refs/remotes/origin/sync/upstream-main
+          fi
+          git switch -C sync/upstream-main origin/main
+          git merge --ff-only FETCH_HEAD
+          if git diff --quiet origin/main...HEAD; then
+            echo "main already matches upstream"
+            exit 0
+          fi
+          git push --force-with-lease origin sync/upstream-main
+          if ! gh pr list --base main --head sync/upstream-main --state open --json number --jq 'length > 0' | grep -qx true; then
+            gh pr create --base main --head sync/upstream-main \
+              --title "Sync upstream fursonek/smooth" \
+              --body "Automated fast-forward proposal from fursonek/smooth/main. Review the upstream diff and CI before merging. This workflow never merges the PR."
+          fi

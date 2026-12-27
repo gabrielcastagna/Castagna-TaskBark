@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "castagna-core"
+version = "0.6.0"
+
+[[package]]
+name = "castagna-platform"
+version = "0.6.0"
+dependencies = [
+ "castagna-core",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

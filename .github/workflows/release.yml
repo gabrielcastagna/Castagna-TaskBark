@@ -29,7 +29,7 @@ jobs:
           grep -q '[^[:space:]]' notes.md
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p smooth-shell
+      - run: cargo build --release --locked -p smooth-shell --features castagna
       - name: It says what it should
         run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth ${TAG#v}"
       - run: mkdir out && cp target/release/smooth.exe notes.md out && cd out && sha256sum -t smooth.exe > SHA256SUMS.txt
@@ -43,6 +43,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    environment: castagna-release
     permissions:
       contents: write
       id-token: write
