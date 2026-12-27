@@ -36,3 +36,32 @@ jobs:
       - run: cargo test --workspace --all-features --locked
       - run: cargo build --release --locked -p smooth-shell --features castagna
       - run: target\release\smooth.exe --version
+      - name: Record experimental build identity
+        if: github.repository == 'gabrielcastagna/Castagna-TaskBark' && github.event_name == 'push' && github.ref == 'refs/heads/castagna'
+        shell: pwsh
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          if ($env:GITHUB_REPOSITORY -ne 'gabrielcastagna/Castagna-TaskBark') { throw 'Unexpected repository' }
+          if ($env:GITHUB_REF -ne 'refs/heads/castagna') { throw 'Unexpected branch' }
+          $exe = (Resolve-Path 'target\release\smooth.exe').Path
+          $version = (& $exe --version).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'smooth.exe --version failed' }
+          $sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "repository=$env:GITHUB_REPOSITORY"
+            "ref=$env:GITHUB_REF"
+            "commit=$env:BUILD_COMMIT"
+            "version=$version"
+            "sha256=$sha256"
+          ) | Set-Content -LiteralPath 'target\release\BUILD-INFO.txt' -Encoding ascii
+      - name: Upload experimental build artifact
+        if: github.repository == 'gabrielcastagna/Castagna-TaskBark' && github.event_name == 'push' && github.ref == 'refs/heads/castagna'
+        uses: actions/upload-artifact@v4
+        with:
+          name: castagna-smooth-win11-x64-${{ github.sha }}
+          path: |
+            target/release/smooth.exe
+            target/release/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14
