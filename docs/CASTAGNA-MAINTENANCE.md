@@ -13,7 +13,7 @@ The local `origin` URL is configured, but no remote authentication check or push
 
 ## Internal updater
 
-Build the fork with `--features castagna`. This selects no-op update and handover entry points and excludes the download, validation, and executable replacement implementation at compile time. The feature-specific unit test checks that `INTERNAL_UPDATER_ENABLED` is false. Do not publish a Castagna build without this feature.
+Build the fork with `--features castagna`. This excludes the download, validation, and executable replacement implementation at compile time. The feature-specific unit test feeds an upstream-shaped release to the updater entry points and verifies that lookup reports no release, fetch returns a disabled error, and handover emits no result. Do not publish a Castagna build without this feature.
 
 The original release workflow is retained for upstream history but its build step includes `--features castagna`; the publish job is gated by the GitHub environment `castagna-release`. Before releases can be enabled, configure that environment with required human reviewers. A workflow file alone cannot configure environment protection.
 

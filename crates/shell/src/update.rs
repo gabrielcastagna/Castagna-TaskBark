@@ -2,7 +2,6 @@
 //! stays next to it, and that old program watches over the first seconds of the new one: if it does not
 //! start, everything goes back to how it was.
 use crate::jobs::Link;
-#[cfg(not(feature = "castagna"))]
 use crate::jobs::Msg;
 #[cfg(not(feature = "castagna"))]
 use crate::{guard, win};
@@ -19,8 +18,7 @@ use smooth_platform::util::{sha256, thread};
 use smooth_platform::web;
 #[cfg(not(feature = "castagna"))]
 use std::os::windows::process::CommandExt;
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(not(feature = "castagna"))]
 use std::process::{Child, Command, Stdio};
 #[cfg(not(feature = "castagna"))]
@@ -28,14 +26,13 @@ use std::time::{Duration, Instant};
 #[cfg(not(feature = "castagna"))]
 use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
 
-/// Castagna builds exclude all code that fetches or replaces the running executable.
-const INTERNAL_UPDATER_ENABLED: bool = !cfg!(feature = "castagna");
-
 /// What came of looking for a new version.
 pub enum Answer {
+    #[cfg(not(feature = "castagna"))]
     Newest(Release),
     /// There is no release, or none this program could use.
     Nothing,
+    #[cfg(not(feature = "castagna"))]
     Silence,
 }
 
@@ -89,8 +86,8 @@ pub fn look(link: &Link) {
 
 /// Castagna has no internal update channel.
 #[cfg(feature = "castagna")]
-pub fn look(_link: &Link) {
-    debug_assert!(!INTERNAL_UPDATER_ENABLED);
+pub fn look(link: &Link) {
+    link.send(Msg::Release(Answer::Nothing));
 }
 
 /// Fetch it and put it in place. When that has worked, this program only has to end.
@@ -104,8 +101,8 @@ pub fn fetch(link: &Link, r: Release, trial: bool) {
 }
 /// No downloader or executable replacement path is compiled in Castagna builds.
 #[cfg(feature = "castagna")]
-pub fn fetch(_link: &Link, _r: Release, _trial: bool) {
-    debug_assert!(!INTERNAL_UPDATER_ENABLED);
+pub fn fetch(link: &Link, _r: Release, _trial: bool) {
+    link.send(Msg::Updated(Err("Castagna updates require an approved release".into())));
 }
 
 #[cfg(not(feature = "castagna"))]
@@ -231,9 +228,7 @@ pub fn hand_over(pid: u32, version: &str, args: &[String]) {
 
 /// Handover is inert in Castagna builds because no in-app update can start it.
 #[cfg(feature = "castagna")]
-pub fn hand_over(_pid: u32, _version: &str, _args: &[String]) {
-    debug_assert!(!INTERNAL_UPDATER_ENABLED);
-}
+pub fn hand_over(_pid: u32, _version: &str, _args: &[String]) {}
 
 #[cfg(all(test, not(feature = "castagna")))]
 mod tests {
@@ -278,10 +273,28 @@ mod tests {
 
 #[cfg(all(test, feature = "castagna"))]
 mod castagna_tests {
-    use super::INTERNAL_UPDATER_ENABLED;
+    use super::{fetch, hand_over, look, Answer, Link, Msg, Release};
 
     #[test]
-    fn internal_updater_is_disabled() {
-        assert!(!INTERNAL_UPDATER_ENABLED);
+    fn disabled_updater_entry_points_return_safe_responses() {
+        let (link, messages) = Link::new(0);
+        look(&link);
+        fetch(
+            &link,
+            Release {
+                version: smooth_core::release::Version(9, 9, 9),
+                notes: vec![],
+                url: "https://github.com/fursonek/smooth/releases/download/v9.9.9/smooth.exe".into(),
+                api: "https://api.github.com/repos/fursonek/smooth/releases/assets/1".into(),
+                size: 1,
+                sum: "0".repeat(64),
+                page: "https://github.com/fursonek/smooth/releases/tag/v9.9.9".into(),
+            },
+            false,
+        );
+        hand_over(0, "9.9.9", &[]);
+        assert!(matches!(messages.try_recv(), Ok(Msg::Release(Answer::Nothing))));
+        assert!(matches!(messages.try_recv(), Ok(Msg::Updated(Err(_)))));
+        assert!(matches!(messages.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)));
     }
 }

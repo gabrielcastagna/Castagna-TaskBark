@@ -1123,6 +1123,7 @@ impl App {
                 self.limits();
             }
             Msg::Release(a) => self.newest(a),
+            #[cfg(not(feature = "castagna"))]
             Msg::Fetched(v) => {
                 if st.update.busy() {
                     st.update.stage = Stage::Fetching(v);
@@ -2062,8 +2063,10 @@ impl App {
         let asked = u.stage == Stage::Looking;
         u.stage = Stage::Rest;
         match a {
+            #[cfg(not(feature = "castagna"))]
             Answer::Newest(r) => (u.release, u.looked) = (Some(r), Some(util::local_now())),
             Answer::Nothing => u.looked = Some(util::local_now()),
+            #[cfg(not(feature = "castagna"))]
             Answer::Silence => {
                 if asked {
                     u.stage = Stage::Failed(tr("GitHub does not answer").into());

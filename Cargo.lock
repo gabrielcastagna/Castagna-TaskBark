@@ -9,9 +9,6 @@ version = "0.6.0"
 [[package]]
 name = "castagna-platform"
 version = "0.6.0"
-dependencies = [
- "castagna-core",
-]
 
 [[package]]
 name = "equivalent"

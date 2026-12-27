@@ -58,6 +58,7 @@ pub enum Msg {
     Limits(Vec<Plan>, Found),
     Release(crate::update::Answer),
     /// How much of the new version is here, 0–1.
+    #[cfg(not(feature = "castagna"))]
     Fetched(f32),
     /// It is in place, or what went wrong.
     Updated(Result<(), String>),
